@@ -2016,7 +2016,7 @@ function renderArchitecture(m){
   gEdges.selectAll('line').data(edges).join('line')
     .attr('class','edge')
     .attr('x1',d=>d.x1).attr('y1',d=>d.y1).attr('x2',d=>d.x2).attr('y2',d=>d.y2)
-    .attr('stroke',d=> d.w>=0 ? 'var(--pos)' : 'var(--neg)')
+    .style('stroke',d=> d.w>=0 ? 'var(--pos)' : 'var(--neg)')
     .attr('stroke-width',d=>wWidth(Math.abs(d.w)))
     .attr('stroke-opacity',d=>wOpac(Math.abs(d.w)))
     .attr('data-s',d=>d.sId).attr('data-t',d=>d.tId);
@@ -2048,7 +2048,7 @@ function renderArchitecture(m){
   // output labels (right)
   ['Sano','Diabetes'].forEach((t,i)=>{
     svg.append('text').attr('class','io-label').attr('x',xFor(nLayers-1)+16).attr('y',yFor(nLayers-1,i)+4)
-      .attr('text-anchor','start').attr('fill', i===0?'var(--ok)':'var(--risk)')
+      .attr('text-anchor','start').style('fill', i===0?'var(--ok)':'var(--risk)')
       .style('font-weight',700).text(t);
   });
 
@@ -2085,10 +2085,10 @@ function renderLoss(m){
   svg.append('text').attr('class','axis-title').attr('x',(M.l+W-M.r)/2).attr('y',H-8).attr('text-anchor','middle').text('Época');
   svg.append('text').attr('class','axis-title').attr('transform','rotate(-90)').attr('x',-(H/2)).attr('y',16).attr('text-anchor','middle').text('Pérdida (log-loss)');
   const line=d3.line().x(d=>x(d.e)).y(d=>y(d.l)).curve(d3.curveMonotoneX);
-  const path=svg.append('path').datum(data).attr('fill','none').attr('stroke','var(--accent)').attr('stroke-width',2.5).attr('d',line);
+  const path=svg.append('path').datum(data).style('fill','none').style('stroke','var(--accent)').attr('stroke-width',2.5).attr('d',line);
   const len=path.node().getTotalLength();
   path.attr('stroke-dasharray',len).attr('stroke-dashoffset',len);
-  const dot=svg.append('circle').attr('r',4).attr('fill','var(--accent)').attr('opacity',0)
+  const dot=svg.append('circle').attr('r',4).style('fill','var(--accent)').attr('opacity',0)
     .attr('cx',x(data[data.length-1].e)).attr('cy',y(data[data.length-1].l));
   // dispara al ser visible
   const io=new IntersectionObserver((ents)=>{ ents.forEach(en=>{ if(en.isIntersecting){
@@ -2114,17 +2114,17 @@ function renderConfusion(m){
     const op=0.16+0.74*(v/maxV);
     const g=svg.append('g').attr('transform',`translate(${ox+j*(cell+gap)},${oy+i*(cell+gap)})`);
     g.append('rect').attr('width',cell).attr('height',cell).attr('rx',8)
-      .attr('fill',`rgba(${base[0]},${base[1]},${base[2]},${op})`).attr('stroke',`rgb(${base[0]},${base[1]},${base[2]})`).attr('stroke-opacity',.5);
+      .style('fill',`rgba(${base[0]},${base[1]},${base[2]},${op})`).style('stroke',`rgb(${base[0]},${base[1]},${base[2]})`).attr('stroke-opacity',.5);
     g.append('text').attr('x',cell/2).attr('y',cell/2+2).attr('text-anchor','middle')
-      .style('font-size','30px').style('font-weight',800).attr('fill',op>0.5?'#fff':'var(--ink)').text(v);
+      .style('font-size','30px').style('font-weight',800).style('fill',op>0.5?'#fff':'var(--ink)').text(v);
     g.append('text').attr('x',cell/2).attr('y',cell-14).attr('text-anchor','middle')
-      .style('font-size','10.5px').attr('fill',op>0.5?'#fff':'var(--muted)').text(captions[i][j]);
+      .style('font-size','10.5px').style('fill',op>0.5?'#fff':'var(--muted)').text(captions[i][j]);
   }
   // axes labels
-  svg.append('text').attr('x',ox+cell+gap/2).attr('y',26).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).attr('fill','var(--muted)').text('Predicho');
-  ['Sano','Diabetes'].forEach((t,j)=>svg.append('text').attr('x',ox+j*(cell+gap)+cell/2).attr('y',46).attr('text-anchor','middle').style('font-size','11.5px').attr('fill','var(--ink)').text(t));
-  svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+cell+gap/2)).attr('y',18).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).attr('fill','var(--muted)').text('Real');
-  ['Sano','Diabetes'].forEach((t,i)=>svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+i*(cell+gap)+cell/2)).attr('y',40).attr('text-anchor','middle').style('font-size','11.5px').attr('fill','var(--ink)').text(t));
+  svg.append('text').attr('x',ox+cell+gap/2).attr('y',26).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).style('fill','var(--muted)').text('Predicho');
+  ['Sano','Diabetes'].forEach((t,j)=>svg.append('text').attr('x',ox+j*(cell+gap)+cell/2).attr('y',46).attr('text-anchor','middle').style('font-size','11.5px').style('fill','var(--ink)').text(t));
+  svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+cell+gap/2)).attr('y',18).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).style('fill','var(--muted)').text('Real');
+  ['Sano','Diabetes'].forEach((t,i)=>svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+i*(cell+gap)+cell/2)).attr('y',40).attr('text-anchor','middle').style('font-size','11.5px').style('fill','var(--ink)').text(t));
 
   // metrics
   const mb=d3.select('#metricsBox'); mb.html('');
@@ -2167,16 +2167,16 @@ function buildGauge(){
   const cx=150,cy=156,R=128;
   const g=svg.append('g').attr('transform',`translate(${cx},${cy})`);
   const arc=d3.arc().innerRadius(R*0.60).outerRadius(R*0.92).cornerRadius(3);
-  g.append('path').attr('d',arc({startAngle:-Math.PI/2,endAngle:Math.PI/2})).attr('fill','#e7ecf1');
-  g.append('path').attr('class','gauge-val').attr('fill','var(--ok)')
+  g.append('path').attr('d',arc({startAngle:-Math.PI/2,endAngle:Math.PI/2})).style('fill','#e7ecf1');
+  g.append('path').attr('class','gauge-val').style('fill','var(--ok)')
     .attr('d',arc({startAngle:-Math.PI/2,endAngle:-Math.PI/2}));
-  g.append('line').attr('class','gauge-th').attr('stroke','#0f2a43').attr('stroke-width',3).attr('stroke-linecap','round');
-  g.append('text').attr('class','gauge-pct').attr('text-anchor','middle').attr('y',-6).style('font-size','40px').style('font-weight',800).attr('fill','var(--ink)').text('—');
-  g.append('text').attr('text-anchor','middle').attr('y',18).style('font-size','12px').style('font-weight',600).attr('fill','var(--muted)').text('probabilidad de diabetes');
-  g.append('text').attr('class','gauge-thlbl').attr('text-anchor','middle').attr('y',38).style('font-size','11px').attr('fill','var(--faint)').text('');
+  g.append('line').attr('class','gauge-th').style('stroke','#0f2a43').attr('stroke-width',3).attr('stroke-linecap','round');
+  g.append('text').attr('class','gauge-pct').attr('text-anchor','middle').attr('y',-6).style('font-size','40px').style('font-weight',800).style('fill','var(--ink)').text('—');
+  g.append('text').attr('text-anchor','middle').attr('y',18).style('font-size','12px').style('font-weight',600).style('fill','var(--muted)').text('probabilidad de diabetes');
+  g.append('text').attr('class','gauge-thlbl').attr('text-anchor','middle').attr('y',38).style('font-size','11px').style('fill','var(--faint)').text('');
   // escala min/max
-  g.append('text').attr('x',-R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').attr('fill','var(--faint)').text('0%');
-  g.append('text').attr('x',R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').attr('fill','var(--faint)').text('100%');
+  g.append('text').attr('x',-R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').style('fill','var(--faint)').text('0%');
+  g.append('text').attr('x',R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').style('fill','var(--faint)').text('100%');
   svg.node()._arc=arc; svg.node()._R=R;
 }
 function updateGauge(p,th){
@@ -2185,7 +2185,7 @@ function updateGauge(p,th){
   const risk=p>=th;
   const sel=svg.select('.gauge-val'); const node=sel.node();
   const start=(node._cur==null)?0:node._cur; node._cur=p;       // valor previo registrado de forma síncrona
-  sel.attr('fill', risk?'var(--risk)':'var(--ok)');             // color síncrono (a prueba de interrupciones)
+  sel.style('fill', risk?'var(--risk)':'var(--ok)');             // color síncrono (a prueba de interrupciones)
   sel.interrupt().transition().duration(220).ease(d3.easeCubicOut)
     .attrTween('d',()=>{const i=d3.interpolate(start,p);
       return t=>arc({startAngle:-Math.PI/2,endAngle:ang(i(t))});})
@@ -2194,7 +2194,7 @@ function updateGauge(p,th){
   svg.select('.gauge-th')
     .attr('x1',r1*Math.sin(thA)).attr('y1',-r1*Math.cos(thA))
     .attr('x2',r2*Math.sin(thA)).attr('y2',-r2*Math.cos(thA));
-  svg.select('.gauge-pct').text(fmtPct(p)).attr('fill',risk?'var(--risk)':'var(--ink)');
+  svg.select('.gauge-pct').text(fmtPct(p)).style('fill',risk?'var(--risk)':'var(--ink)');
   svg.select('.gauge-thlbl').text('umbral '+th.toFixed(2));
 }
 
@@ -2266,10 +2266,10 @@ function renderCurves(m){
   let W=420,H=380,M={t:16,r:18,b:42,l:48};
   const rx=d3.scaleLinear().domain([0,1]).range([M.l,W-M.r]);
   const ry=d3.scaleLinear().domain([0,1]).range([H-M.b,M.t]);
-  rs.append('line').attr('x1',rx(0)).attr('y1',ry(0)).attr('x2',rx(1)).attr('y2',ry(1)).attr('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
+  rs.append('line').attr('x1',rx(0)).attr('y1',ry(0)).attr('x2',rx(1)).attr('y2',ry(1)).style('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
   axesXY(rs,W,H,M,'FPR (1 − especificidad)','TPR (sensibilidad)');
   const rocPts=[...m.roc_points].sort((a,b)=>a.fpr-b.fpr || b.threshold-a.threshold);
-  rs.append('path').datum(rocPts).attr('fill','none').attr('stroke','var(--accent)').attr('stroke-width',2.5)
+  rs.append('path').datum(rocPts).style('fill','none').style('stroke','var(--accent)').attr('stroke-width',2.5)
     .attr('d',d3.line().x(d=>rx(d.fpr)).y(d=>ry(d.tpr)).curve(d3.curveMonotoneX));
   rs.append('circle').attr('class','opPulse').attr('r',12);
   rs.append('circle').attr('class','opPoint rocOp').attr('r',6);
@@ -2282,14 +2282,14 @@ function renderCurves(m){
   const px=d3.scaleLinear().domain([0,1]).range([M.l,W-M.r]);
   const py=d3.scaleLinear().domain([0,1]).range([H-M.b,M.t]);
   const prev=m.metrics.support.Diabetes/(m.metrics.support.Sano+m.metrics.support.Diabetes);
-  ps.append('line').attr('x1',px(0)).attr('x2',px(1)).attr('y1',py(prev)).attr('y2',py(prev)).attr('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
-  ps.append('text').attr('x',px(1)).attr('y',py(prev)-5).attr('text-anchor','end').style('font-size','10px').attr('fill','var(--faint)').text('base '+prev.toFixed(2));
+  ps.append('line').attr('x1',px(0)).attr('x2',px(1)).attr('y1',py(prev)).attr('y2',py(prev)).style('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
+  ps.append('text').attr('x',px(1)).attr('y',py(prev)-5).attr('text-anchor','end').style('font-size','10px').style('fill','var(--faint)').text('base '+prev.toFixed(2));
   axesXY(ps,W,H,M,'Recall (sensibilidad)','Precisión');
   const prPts=[...m.pr_points].filter(d=>d.recall>0).sort((a,b)=>a.recall-b.recall);
-  ps.append('path').datum(prPts).attr('fill','none').attr('stroke','var(--ok)').attr('stroke-width',2.5)
+  ps.append('path').datum(prPts).style('fill','none').style('stroke','var(--ok)').attr('stroke-width',2.5)
     .attr('d',d3.line().x(d=>px(d.recall)).y(d=>py(d.precision)).curve(d3.curveMonotoneX));
-  ps.append('circle').attr('class','opPulse').attr('r',12).attr('stroke','var(--ok)');
-  ps.append('circle').attr('class','opPoint prOp').attr('r',6).attr('fill','var(--ok)');
+  ps.append('circle').attr('class','opPulse').attr('r',12).style('stroke','var(--ok)');
+  ps.append('circle').attr('class','opPoint prOp').attr('r',6).style('fill','var(--ok)');
   ps.node()._sc={px,py};
   document.getElementById('aucPr').textContent='AP '+m.auc.pr.toFixed(2);
 
