@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico Temprano de Diabetes — MLP</title>
+<meta name="description" content="Demo interactivo de un Perceptrón Multicapa para clasificación de diabetes tipo 2 (Pima Indians). Sistemas Inteligentes — Universidad CAECE.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  :root{
+    --ok:#1b9e77; --ok-soft:#e3f3ee;
+    --risk:#d62728; --risk-soft:#fbe6e6;
+    --warn:#e6a700;
+    --accent:#2563eb; --accent-soft:#e8efff;
+    --ink:#1c2530; --muted:#5c6b7a; --faint:#8b98a6;
+    --line:#e4e9ef; --card:#ffffff; --bg:#f4f6f9;
+    --pos:#2563eb; --neg:#d62728;
+    --radius:14px; --shadow:0 1px 2px rgba(20,30,45,.05),0 6px 22px rgba(20,30,45,.06);
+    --maxw:1080px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 22px}
+  h1,h2,h3{line-height:1.2; margin:0}
+  a{color:var(--accent)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; background:#eef1f5; padding:.1em .35em; border-radius:5px; font-size:.88em}
+
+  /* ---------- HERO ---------- */
+  header.hero{
+    background:linear-gradient(135deg,#0f2a43 0%,#16456b 55%,#1d6f8f 100%);
+    color:#eef5fb; padding:54px 0 46px;
+  }
+  .hero h1{font-size:clamp(1.7rem,3.4vw,2.5rem); font-weight:800; letter-spacing:-.02em}
+  .hero .subject{color:#9fd0e8; font-weight:600; font-size:.82rem; letter-spacing:.14em; text-transform:uppercase; margin-bottom:14px}
+  .hero .members{margin-top:14px; font-size:.98rem; color:#cfe4f1}
+  .hero .members b{color:#fff; font-weight:600}
+  .hero p.lead{margin-top:18px; max-width:760px; color:#d4e6f1; font-size:1.02rem}
+  .hero .pills{margin-top:20px; display:flex; gap:8px; flex-wrap:wrap}
+  .hero .pill{background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.18); color:#eaf4fb; font-size:.76rem; padding:5px 11px; border-radius:999px; font-weight:500}
+
+  /* ---------- SECTIONS ---------- */
+  main{padding:34px 0 60px}
+  section.panel{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    box-shadow:var(--shadow); padding:26px 26px 28px; margin:22px 0;
+  }
+  .phead{margin-bottom:6px; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+  .pnum{color:var(--accent); font-weight:800; font-size:.85rem; background:var(--accent-soft); border-radius:8px; padding:3px 9px}
+  .phead h2{font-size:1.32rem; font-weight:700; letter-spacing:-.01em}
+  .pdesc{color:var(--muted); font-size:.95rem; margin:6px 0 18px; max-width:780px}
+  .note{font-size:.82rem; color:var(--faint); margin-top:12px}
+  .note code{font-size:.8rem}
+
+  /* ---------- ARCH ---------- */
+  .legend{display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin-bottom:8px; font-size:.85rem; color:var(--muted)}
+  .legend .sw{display:inline-block; width:26px; height:3px; border-radius:2px; vertical-align:middle; margin-right:6px}
+  svg.fit{width:100%; height:auto; display:block}
+  .arch-hint{font-size:.82rem; color:var(--faint); margin-top:4px}
+  .node{fill:#fff; stroke:#9aa7b4; stroke-width:1.5; cursor:pointer; transition:fill .15s,stroke .15s}
+  .node.active{fill:var(--accent); stroke:var(--accent)}
+  .node.connected{fill:#bcd2f5; stroke:var(--accent)}
+  .edge{transition:opacity .15s}
+  .edge.dim{opacity:.05 !important}
+  .edge.hl{opacity:.95 !important}
+  .layer-label{font-size:12px; fill:var(--muted); font-weight:600; text-anchor:middle}
+  .io-label{font-size:11px; fill:var(--ink); font-weight:500}
+
+  /* ---------- generic chart axis ---------- */
+  .axis path,.axis line{stroke:#cdd5de}
+  .axis text{fill:var(--muted); font-size:11px}
+  .axis-title{fill:var(--muted); font-size:12px; font-weight:600}
+  .gridline{stroke:#eef1f5}
+
+  /* ---------- CONFUSION ---------- */
+  .cm-flex{display:flex; gap:30px; flex-wrap:wrap; align-items:center}
+  .metrics{display:flex; gap:14px; flex-wrap:wrap}
+  .metric{background:#f7f9fb; border:1px solid var(--line); border-radius:10px; padding:12px 16px; min-width:120px}
+  .metric .v{font-size:1.5rem; font-weight:800; color:var(--ink)}
+  .metric .k{font-size:.78rem; color:var(--muted); margin-top:2px}
+  .metric.acc .v{color:var(--accent)}
+
+  /* ---------- LIVE ---------- */
+  .live-grid{display:grid; grid-template-columns:1fr 1fr; gap:28px}
+  @media(max-width:840px){.live-grid{grid-template-columns:1fr}}
+  .sliders{display:flex; flex-direction:column; gap:14px}
+  .slider-row .slider-head{display:flex; justify-content:space-between; align-items:baseline}
+  .slider-row label{font-weight:600; font-size:.92rem}
+  .slider-row .sval{font-variant-numeric:tabular-nums; font-weight:700; color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:1px 8px; font-size:.9rem}
+  .slider-row input[type=range]{width:100%; margin:6px 0 0}
+  .slider-scale{display:flex; justify-content:space-between; font-size:.72rem; color:var(--faint)}
+  input[type=range]{-webkit-appearance:none; appearance:none; height:6px; border-radius:5px; background:#dde3ea; outline:none}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:17px; height:17px; border-radius:50%; background:var(--accent); border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.25); cursor:pointer}
+  input[type=range]::-moz-range-thumb{width:17px; height:17px; border-radius:50%; background:var(--accent); border:2px solid #fff; cursor:pointer}
+
+  .result-card{display:flex; flex-direction:column; align-items:center; gap:8px}
+  .verdict{font-size:1.9rem; font-weight:800; letter-spacing:.02em; padding:8px 26px; border-radius:12px; transition:.25s}
+  .verdict.ok{color:var(--ok); background:var(--ok-soft)}
+  .verdict.risk{color:var(--risk); background:var(--risk-soft)}
+
+  .thresh-box{margin-top:20px; background:#0f2a43; color:#eaf4fb; border-radius:12px; padding:16px 18px}
+  .thresh-box .th-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px}
+  .thresh-box label{font-weight:700; font-size:.95rem; letter-spacing:.01em}
+  .thresh-box .tval{font-variant-numeric:tabular-nums; font-weight:800; font-size:1.25rem; color:#9fd0e8}
+  .thresh-box input[type=range]{width:100%; background:#2b4a66}
+  .thresh-box input[type=range]::-webkit-slider-thumb{background:#9fd0e8}
+  .thresh-box input[type=range]::-moz-range-thumb{background:#9fd0e8}
+  .thresh-box .th-scale{display:flex; justify-content:space-between; font-size:.72rem; color:#7fa8c4; margin-top:2px}
+
+  .tradeoff{margin-top:14px; font-size:.92rem; color:var(--ink); background:#fffaf0; border:1px solid #f0e2bf; border-left:4px solid var(--warn); border-radius:8px; padding:12px 14px}
+  .tradeoff b{color:#9a6b00}
+  .patient-line{margin-top:12px; font-size:.95rem; color:var(--muted)}
+  .patient-line b{color:var(--ink)}
+
+  .btn{cursor:pointer; border:1px solid var(--accent); background:var(--accent); color:#fff; font-weight:600; font-size:.92rem; padding:10px 16px; border-radius:9px; font-family:inherit; transition:.15s}
+  .btn:hover{filter:brightness(1.07)}
+  .btn.ghost{background:#fff; color:var(--accent)}
+  .preset-wrap{margin-top:18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+  .preset-cap{font-size:.86rem; color:var(--muted)}
+  .preset-cap b{color:var(--ink)}
+
+  /* ---------- CURVES ---------- */
+  .curves-grid{display:grid; grid-template-columns:1.25fr 1fr; gap:26px; align-items:start}
+  @media(max-width:840px){.curves-grid{grid-template-columns:1fr}}
+  .chart-card h3{font-size:1.02rem; font-weight:700; margin-bottom:2px}
+  .chart-card .csub{font-size:.83rem; color:var(--muted); margin-bottom:8px}
+  .badge{display:inline-block; font-size:.74rem; font-weight:700; color:var(--accent); background:var(--accent-soft); border-radius:6px; padding:2px 8px; margin-left:6px}
+  .op-readout{font-size:.85rem; color:var(--muted); margin-top:6px}
+  .op-readout b{color:var(--ink); font-variant-numeric:tabular-nums}
+  .opPoint{fill:var(--risk); stroke:#fff; stroke-width:2}
+  .opPulse{fill:none; stroke:var(--risk); opacity:.45}
+
+  footer{border-top:1px solid var(--line); padding:26px 0 50px; color:var(--faint); font-size:.85rem}
+  .loading{padding:60px 0; text-align:center; color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="subject">Sistemas Inteligentes · Universidad CAECE</div>
+    <h1>Diagnóstico Temprano de Diabetes — MLP</h1>
+    <div class="members">Integrantes: <b>Tiago Roccatagliata</b> · <b>Fausto Villegas</b> · <b>Fabrizio Bellinvia</b></div>
+    <p class="lead">Clasificador de diabetes tipo 2 entrenado con un <b>Perceptrón Multicapa</b> sobre el dataset
+      <i>Pima Indians Diabetes</i>. Esta demo ejecuta la red <b>íntegramente en el navegador</b> (forward pass en
+      JavaScript puro, sin servidor) para explorar cómo la red transforma 8 variables clínicas en una probabilidad de
+      riesgo, y para hacer visible el dilema clínico entre <b>falsos negativos</b> y <b>falsos positivos</b>.</p>
+    <div class="pills">
+      <span class="pill">8 → 12 → 8 → 2</span>
+      <span class="pill">ReLU + Softmax</span>
+      <span class="pill">Forward pass en el browser</span>
+      <span class="pill">Umbral de decisión ajustable</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="loading" id="loading">Cargando modelo…</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    Demo académica · El modelo cargado es de <b>ejemplo</b> hasta reemplazar <code>model.json</code> con los pesos reales
+    exportados del entrenamiento. Toda la inferencia ocurre en tu navegador; no se envían datos a ningún servidor.
+  </div>
+</footer>
+
+<!-- ===== Modelo embebido (fallback para apertura con file://). Copia idéntica de model.json. ===== -->
+<script id="embedded-model">
+const EMBEDDED_MODEL = {
+  "feature_names": [
+    "Embarazos",
+    "Glucosa",
+    "PresionArterial",
+    "GrosorPiel",
+    "Insulina",
+    "IMC",
+    "FuncionPedigri",
+    "Edad"
+  ],
+  "layer_sizes": [
+    8,
+    12,
+    8,
+    2
+  ],
+  "scaler_mean": [
+    3.845,
+    120.895,
+    69.105,
+    20.536,
+    79.799,
+    31.993,
+    0.4719,
+    33.241
+  ],
+  "scaler_scale": [
+    3.37,
+    31.973,
+    19.356,
+    15.952,
+    115.244,
+    7.884,
+    0.3313,
+    11.76
+  ],
+  "coefs": [
+    [
+      [
+        0.24537,
+        0.21822,
+        0.20169,
+        0.19179,
+        0.26048,
+        0.24718,
+        0.34297,
+        0.30143,
+        -0.46375,
+        0.08644,
+        0.31575,
+        0.23108
+      ],
+      [
+        0.49228,
+        0.62165,
+        0.60563,
+        0.68158,
+        0.79948,
+        1.00879,
+        0.92386,
+        0.97639,
+        0.06959,
+        0.14694,
+        0.13824,
+        0.06375
+      ],
+      [
+        -0.01534,
+        0.07118,
+        0.08153,
+        0.09003,
+        0.06208,
+        0.04719,
+        -0.01683,
+        -0.00049,
+        -0.27033,
+        0.37779,
+        -0.12468,
+        -0.12902
+      ],
+      [
+        0.02563,
+        0.0064,
+        0.0396,
+        0.06389,
+        0.01511,
+        0.07861,
+        0.07137,
+        0.04721,
+        -0.0501,
+        -0.32119,
+        -0.10769,
+        0.02504
+      ],
+      [
+        0.0395,
+        0.05541,
+        0.00868,
+        0.08674,
+        0.04298,
+        0.04829,
+        0.08593,
+        0.04418,
+        -0.1968,
+        0.17648,
+        0.14375,
+        0.17884
+      ],
+      [
+        0.37419,
+        0.46893,
+        0.4911,
+        0.53043,
+        0.58143,
+        0.63798,
+        0.69543,
+        0.78768,
+        0.13573,
+        0.24937,
+        0.14933,
+        0.3062
+      ],
+      [
+        0.10585,
+        0.12503,
+        0.16517,
+        0.11789,
+        0.2399,
+        0.30591,
+        0.26019,
+        0.35905,
+        -0.08519,
+        -0.30154,
+        0.18443,
+        -0.46311
+      ],
+      [
+        0.10883,
+        0.21683,
+        0.17063,
+        0.26131,
+        0.22497,
+        0.29506,
+        0.29544,
+        0.39276,
+        0.05622,
+        -0.42963,
+        -0.11679,
+        -0.09331
+      ]
+    ],
+    [
+      [
+        0.23055,
+        0.28319,
+        0.22764,
+        0.25913,
+        0.16155,
+        0.39986,
+        0.32125,
+        0.24103
+      ],
+      [
+        0.19337,
+        0.33251,
+        0.41321,
+        0.10837,
+        0.27887,
+        0.25936,
+        0.3513,
+        0.37017
+      ],
+      [
+        0.30374,
+        0.52151,
+        0.29313,
+        0.29057,
+        0.28451,
+        0.02915,
+        0.32122,
+        0.1046
+      ],
+      [
+        0.27024,
+        0.10637,
+        0.04745,
+        0.15156,
+        0.33162,
+        0.23376,
+        0.37072,
+        0.25465
+      ],
+      [
+        0.28863,
+        0.25632,
+        0.44947,
+        0.55317,
+        0.29499,
+        0.42425,
+        0.17642,
+        0.34439
+      ],
+      [
+        0.34451,
+        0.35711,
+        0.35944,
+        0.59106,
+        0.2516,
+        0.26487,
+        0.07581,
+        0.07406
+      ],
+      [
+        0.3546,
+        0.04956,
+        0.45884,
+        0.29302,
+        0.25159,
+        0.34688,
+        0.3498,
+        0.27741
+      ],
+      [
+        0.25802,
+        0.26169,
+        0.14892,
+        0.24887,
+        0.09783,
+        0.24489,
+        0.26217,
+        0.28466
+      ],
+      [
+        0.17226,
+        0.36576,
+        0.06902,
+        0.22829,
+        0.40239,
+        0.44904,
+        0.20143,
+        0.25857
+      ],
+      [
+        0.32459,
+        0.21659,
+        0.09283,
+        0.42677,
+        0.29709,
+        0.32026,
+        0.36668,
+        0.20951
+      ],
+      [
+        0.31875,
+        0.07803,
+        0.25885,
+        0.4247,
+        0.12182,
+        0.26834,
+        0.13057,
+        0.06305
+      ],
+      [
+        0.22897,
+        0.29582,
+        0.32138,
+        0.30225,
+        0.21105,
+        0.24498,
+        0.28466,
+        0.33906
+      ]
+    ],
+    [
+      [
+        -0.0233,
+        0.0233
+      ],
+      [
+        -0.02444,
+        0.02444
+      ],
+      [
+        -0.02376,
+        0.02376
+      ],
+      [
+        -0.01725,
+        0.01725
+      ],
+      [
+        -0.01415,
+        0.01415
+      ],
+      [
+        -0.03281,
+        0.03281
+      ],
+      [
+        -0.02322,
+        0.02322
+      ],
+      [
+        -0.01466,
+        0.01466
+      ]
+    ]
+  ],
+  "intercepts": [
+    [
+      1.97062,
+      2.3281,
+      2.39953,
+      2.22236,
+      2.08933,
+      2.27024,
+      1.97776,
+      2.22596,
+      -0.01241,
+      0.46786,
+      -0.35596,
+      -0.21116
+    ],
+    [
+      0.53796,
+      0.59391,
+      0.6031,
+      0.6432,
+      0.52417,
+      0.59171,
+      0.51407,
+      0.54864
+    ],
+    [
+      0,
+      -2.59742
+    ]
+  ],
+  "feature_ranges": {
+    "Embarazos": {
+      "min": 0,
+      "max": 17,
+      "step": 1,
+      "default": 3
+    },
+    "Glucosa": {
+      "min": 40,
+      "max": 200,
+      "step": 1,
+      "default": 120
+    },
+    "PresionArterial": {
+      "min": 40,
+      "max": 120,
+      "step": 1,
+      "default": 70
+    },
+    "GrosorPiel": {
+      "min": 7,
+      "max": 99,
+      "step": 1,
+      "default": 20
+    },
+    "Insulina": {
+      "min": 15,
+      "max": 846,
+      "step": 1,
+      "default": 80
+    },
+    "IMC": {
+      "min": 15,
+      "max": 60,
+      "step": 0.1,
+      "default": 32
+    },
+    "FuncionPedigri": {
+      "min": 0.08,
+      "max": 2.4,
+      "step": 0.01,
+      "default": 0.47
+    },
+    "Edad": {
+      "min": 21,
+      "max": 81,
+      "step": 1,
+      "default": 33
+    }
+  },
+  "loss_curve": [
+    0.69334,
+    0.68868,
+    0.68219,
+    0.67556,
+    0.66791,
+    0.66765,
+    0.6567,
+    0.65333,
+    0.64868,
+    0.64101,
+    0.63549,
+    0.63179,
+    0.6268,
+    0.62458,
+    0.62178,
+    0.61601,
+    0.61386,
+    0.60459,
+    0.60629,
+    0.59682,
+    0.59222,
+    0.58837,
+    0.58722,
+    0.58134,
+    0.57774,
+    0.57514,
+    0.57215,
+    0.56806,
+    0.57099,
+    0.56194,
+    0.56083,
+    0.55651,
+    0.56119,
+    0.55425,
+    0.5542,
+    0.54815,
+    0.54401,
+    0.54137,
+    0.54185,
+    0.53774,
+    0.5352,
+    0.53594,
+    0.53221,
+    0.52899,
+    0.52971,
+    0.52574,
+    0.52261,
+    0.52135,
+    0.52039,
+    0.51914,
+    0.51638,
+    0.51454,
+    0.51486,
+    0.51493,
+    0.51005,
+    0.50866,
+    0.51017,
+    0.50849,
+    0.5065,
+    0.50463,
+    0.50545,
+    0.50355,
+    0.50249,
+    0.50012,
+    0.50058,
+    0.49926,
+    0.50166,
+    0.49933,
+    0.49501,
+    0.49424,
+    0.49415,
+    0.49533,
+    0.49154,
+    0.49082,
+    0.49445,
+    0.48979,
+    0.48804,
+    0.48804,
+    0.488,
+    0.4867,
+    0.48496,
+    0.48749,
+    0.48326,
+    0.48272,
+    0.48322,
+    0.48333,
+    0.48171,
+    0.47975,
+    0.48006,
+    0.47942,
+    0.48005,
+    0.47796,
+    0.47812,
+    0.47821,
+    0.47634,
+    0.47967,
+    0.47647,
+    0.48067,
+    0.47791,
+    0.47558,
+    0.47537,
+    0.47613,
+    0.4791,
+    0.47638,
+    0.47629,
+    0.47489,
+    0.47228,
+    0.47705,
+    0.47111,
+    0.47182,
+    0.47186,
+    0.47075,
+    0.47451,
+    0.47628,
+    0.4708,
+    0.47348,
+    0.47312,
+    0.46975,
+    0.46825,
+    0.47194,
+    0.47094,
+    0.4692,
+    0.46866,
+    0.46895,
+    0.46739,
+    0.4698,
+    0.46927,
+    0.46985,
+    0.46847,
+    0.46864,
+    0.46634,
+    0.47517,
+    0.46894,
+    0.4668,
+    0.46593,
+    0.46667,
+    0.46807,
+    0.46825,
+    0.46784,
+    0.46441,
+    0.46469,
+    0.46568,
+    0.4664,
+    0.46557,
+    0.46556,
+    0.46675,
+    0.46768,
+    0.46408,
+    0.46534,
+    0.46516,
+    0.46568,
+    0.4696,
+    0.46328,
+    0.4654,
+    0.46337,
+    0.46564,
+    0.46756,
+    0.46318,
+    0.4645,
+    0.4636,
+    0.46268,
+    0.46398,
+    0.46236,
+    0.46425,
+    0.46673,
+    0.4627,
+    0.46607,
+    0.46218,
+    0.46561,
+    0.46278,
+    0.46185,
+    0.46566,
+    0.46464,
+    0.46319,
+    0.46212,
+    0.46225,
+    0.46926,
+    0.46391,
+    0.46153,
+    0.46336,
+    0.46259,
+    0.46535,
+    0.46328,
+    0.46207,
+    0.46497,
+    0.4632,
+    0.46651,
+    0.46114,
+    0.46406,
+    0.46522,
+    0.46418,
+    0.46552,
+    0.46366,
+    0.46194,
+    0.46465,
+    0.46632,
+    0.46498,
+    0.46374,
+    0.46378,
+    0.46486
+  ],
+  "metrics": {
+    "confusion": [
+      [
+        82,
+        18
+      ],
+      [
+        22,
+        32
+      ]
+    ],
+    "accuracy": 0.74,
+    "f1": {
+      "Sano": 0.8,
+      "Diabetes": 0.62
+    },
+    "support": {
+      "Sano": 100,
+      "Diabetes": 54
+    },
+    "labels": [
+      "Sano",
+      "Diabetes"
+    ]
+  },
+  "roc_points": [
+    {
+      "threshold": 0,
+      "fpr": 1,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.01,
+      "fpr": 1,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.02,
+      "fpr": 0.98,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.03,
+      "fpr": 0.96,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.04,
+      "fpr": 0.94,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.05,
+      "fpr": 0.92,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.06,
+      "fpr": 0.91,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.07,
+      "fpr": 0.89,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.08,
+      "fpr": 0.87,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.09,
+      "fpr": 0.85,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.1,
+      "fpr": 0.84,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.11,
+      "fpr": 0.82,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.12,
+      "fpr": 0.8,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.13,
+      "fpr": 0.78,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.14,
+      "fpr": 0.77,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.15,
+      "fpr": 0.75,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.16,
+      "fpr": 0.73,
+      "tpr": 1
+    },
+    {
+      "threshold": 0.17,
+      "fpr": 0.71,
+      "tpr": 0.9815
+    },
+    {
+      "threshold": 0.18,
+      "fpr": 0.7,
+      "tpr": 0.963
+    },
+    {
+      "threshold": 0.19,
+      "fpr": 0.68,
+      "tpr": 0.963
+    },
+    {
+      "threshold": 0.2,
+      "fpr": 0.66,
+      "tpr": 0.9444
+    },
+    {
+      "threshold": 0.21,
+      "fpr": 0.64,
+      "tpr": 0.9259
+    },
+    {
+      "threshold": 0.22,
+      "fpr": 0.63,
+      "tpr": 0.9259
+    },
+    {
+      "threshold": 0.23,
+      "fpr": 0.61,
+      "tpr": 0.9074
+    },
+    {
+      "threshold": 0.24,
+      "fpr": 0.59,
+      "tpr": 0.8889
+    },
+    {
+      "threshold": 0.25,
+      "fpr": 0.57,
+      "tpr": 0.8889
+    },
+    {
+      "threshold": 0.26,
+      "fpr": 0.55,
+      "tpr": 0.8704
+    },
+    {
+      "threshold": 0.27,
+      "fpr": 0.54,
+      "tpr": 0.8704
+    },
+    {
+      "threshold": 0.28,
+      "fpr": 0.52,
+      "tpr": 0.8519
+    },
+    {
+      "threshold": 0.29,
+      "fpr": 0.5,
+      "tpr": 0.8333
+    },
+    {
+      "threshold": 0.3,
+      "fpr": 0.48,
+      "tpr": 0.8333
+    },
+    {
+      "threshold": 0.31,
+      "fpr": 0.47,
+      "tpr": 0.8148
+    },
+    {
+      "threshold": 0.32,
+      "fpr": 0.45,
+      "tpr": 0.7963
+    },
+    {
+      "threshold": 0.33,
+      "fpr": 0.43,
+      "tpr": 0.7963
+    },
+    {
+      "threshold": 0.34,
+      "fpr": 0.41,
+      "tpr": 0.7778
+    },
+    {
+      "threshold": 0.35,
+      "fpr": 0.4,
+      "tpr": 0.7593
+    },
+    {
+      "threshold": 0.36,
+      "fpr": 0.38,
+      "tpr": 0.7593
+    },
+    {
+      "threshold": 0.37,
+      "fpr": 0.36,
+      "tpr": 0.7407
+    },
+    {
+      "threshold": 0.38,
+      "fpr": 0.34,
+      "tpr": 0.7407
+    },
+    {
+      "threshold": 0.39,
+      "fpr": 0.33,
+      "tpr": 0.7222
+    },
+    {
+      "threshold": 0.4,
+      "fpr": 0.31,
+      "tpr": 0.7037
+    },
+    {
+      "threshold": 0.41,
+      "fpr": 0.29,
+      "tpr": 0.7037
+    },
+    {
+      "threshold": 0.42,
+      "fpr": 0.27,
+      "tpr": 0.6852
+    },
+    {
+      "threshold": 0.43,
+      "fpr": 0.26,
+      "tpr": 0.6667
+    },
+    {
+      "threshold": 0.44,
+      "fpr": 0.24,
+      "tpr": 0.6667
+    },
+    {
+      "threshold": 0.45,
+      "fpr": 0.22,
+      "tpr": 0.6481
+    },
+    {
+      "threshold": 0.46,
+      "fpr": 0.2,
+      "tpr": 0.6296
+    },
+    {
+      "threshold": 0.47,
+      "fpr": 0.19,
+      "tpr": 0.6296
+    },
+    {
+      "threshold": 0.48,
+      "fpr": 0.18,
+      "tpr": 0.6111
+    },
+    {
+      "threshold": 0.49,
+      "fpr": 0.18,
+      "tpr": 0.6111
+    },
+    {
+      "threshold": 0.5,
+      "fpr": 0.18,
+      "tpr": 0.5926
+    },
+    {
+      "threshold": 0.51,
+      "fpr": 0.17,
+      "tpr": 0.5926
+    },
+    {
+      "threshold": 0.52,
+      "fpr": 0.16,
+      "tpr": 0.5741
+    },
+    {
+      "threshold": 0.53,
+      "fpr": 0.16,
+      "tpr": 0.5556
+    },
+    {
+      "threshold": 0.54,
+      "fpr": 0.15,
+      "tpr": 0.5556
+    },
+    {
+      "threshold": 0.55,
+      "fpr": 0.15,
+      "tpr": 0.537
+    },
+    {
+      "threshold": 0.56,
+      "fpr": 0.14,
+      "tpr": 0.5185
+    },
+    {
+      "threshold": 0.57,
+      "fpr": 0.14,
+      "tpr": 0.5185
+    },
+    {
+      "threshold": 0.58,
+      "fpr": 0.13,
+      "tpr": 0.5
+    },
+    {
+      "threshold": 0.59,
+      "fpr": 0.12,
+      "tpr": 0.4815
+    },
+    {
+      "threshold": 0.6,
+      "fpr": 0.12,
+      "tpr": 0.4815
+    },
+    {
+      "threshold": 0.61,
+      "fpr": 0.11,
+      "tpr": 0.463
+    },
+    {
+      "threshold": 0.62,
+      "fpr": 0.11,
+      "tpr": 0.4444
+    },
+    {
+      "threshold": 0.63,
+      "fpr": 0.1,
+      "tpr": 0.4444
+    },
+    {
+      "threshold": 0.64,
+      "fpr": 0.1,
+      "tpr": 0.4259
+    },
+    {
+      "threshold": 0.65,
+      "fpr": 0.09,
+      "tpr": 0.4074
+    },
+    {
+      "threshold": 0.66,
+      "fpr": 0.08,
+      "tpr": 0.4074
+    },
+    {
+      "threshold": 0.67,
+      "fpr": 0.08,
+      "tpr": 0.3889
+    },
+    {
+      "threshold": 0.68,
+      "fpr": 0.07,
+      "tpr": 0.3889
+    },
+    {
+      "threshold": 0.69,
+      "fpr": 0.07,
+      "tpr": 0.3704
+    },
+    {
+      "threshold": 0.7,
+      "fpr": 0.06,
+      "tpr": 0.3519
+    },
+    {
+      "threshold": 0.71,
+      "fpr": 0.06,
+      "tpr": 0.3519
+    },
+    {
+      "threshold": 0.72,
+      "fpr": 0.05,
+      "tpr": 0.3333
+    },
+    {
+      "threshold": 0.73,
+      "fpr": 0.04,
+      "tpr": 0.3148
+    },
+    {
+      "threshold": 0.74,
+      "fpr": 0.04,
+      "tpr": 0.3148
+    },
+    {
+      "threshold": 0.75,
+      "fpr": 0.03,
+      "tpr": 0.2963
+    },
+    {
+      "threshold": 0.76,
+      "fpr": 0.03,
+      "tpr": 0.2778
+    },
+    {
+      "threshold": 0.77,
+      "fpr": 0.02,
+      "tpr": 0.2778
+    },
+    {
+      "threshold": 0.78,
+      "fpr": 0.02,
+      "tpr": 0.2593
+    },
+    {
+      "threshold": 0.79,
+      "fpr": 0.01,
+      "tpr": 0.2407
+    },
+    {
+      "threshold": 0.8,
+      "fpr": 0.01,
+      "tpr": 0.2407
+    },
+    {
+      "threshold": 0.81,
+      "fpr": 0,
+      "tpr": 0.2222
+    },
+    {
+      "threshold": 0.82,
+      "fpr": 0,
+      "tpr": 0.2037
+    },
+    {
+      "threshold": 0.83,
+      "fpr": 0,
+      "tpr": 0.2037
+    },
+    {
+      "threshold": 0.84,
+      "fpr": 0,
+      "tpr": 0.1852
+    },
+    {
+      "threshold": 0.85,
+      "fpr": 0,
+      "tpr": 0.1852
+    },
+    {
+      "threshold": 0.86,
+      "fpr": 0,
+      "tpr": 0.1667
+    },
+    {
+      "threshold": 0.87,
+      "fpr": 0,
+      "tpr": 0.1481
+    },
+    {
+      "threshold": 0.88,
+      "fpr": 0,
+      "tpr": 0.1481
+    },
+    {
+      "threshold": 0.89,
+      "fpr": 0,
+      "tpr": 0.1296
+    },
+    {
+      "threshold": 0.9,
+      "fpr": 0,
+      "tpr": 0.1111
+    },
+    {
+      "threshold": 0.91,
+      "fpr": 0,
+      "tpr": 0.1111
+    },
+    {
+      "threshold": 0.92,
+      "fpr": 0,
+      "tpr": 0.0926
+    },
+    {
+      "threshold": 0.93,
+      "fpr": 0,
+      "tpr": 0.0741
+    },
+    {
+      "threshold": 0.94,
+      "fpr": 0,
+      "tpr": 0.0741
+    },
+    {
+      "threshold": 0.95,
+      "fpr": 0,
+      "tpr": 0.0556
+    },
+    {
+      "threshold": 0.96,
+      "fpr": 0,
+      "tpr": 0.037
+    },
+    {
+      "threshold": 0.97,
+      "fpr": 0,
+      "tpr": 0.037
+    },
+    {
+      "threshold": 0.98,
+      "fpr": 0,
+      "tpr": 0.0185
+    },
+    {
+      "threshold": 0.99,
+      "fpr": 0,
+      "tpr": 0.0185
+    },
+    {
+      "threshold": 1,
+      "fpr": 0,
+      "tpr": 0
+    }
+  ],
+  "pr_points": [
+    {
+      "threshold": 0,
+      "precision": 0.3506,
+      "recall": 1
+    },
+    {
+      "threshold": 0.01,
+      "precision": 0.3506,
+      "recall": 1
+    },
+    {
+      "threshold": 0.02,
+      "precision": 0.3553,
+      "recall": 1
+    },
+    {
+      "threshold": 0.03,
+      "precision": 0.36,
+      "recall": 1
+    },
+    {
+      "threshold": 0.04,
+      "precision": 0.3649,
+      "recall": 1
+    },
+    {
+      "threshold": 0.05,
+      "precision": 0.3699,
+      "recall": 1
+    },
+    {
+      "threshold": 0.06,
+      "precision": 0.3724,
+      "recall": 1
+    },
+    {
+      "threshold": 0.07,
+      "precision": 0.3776,
+      "recall": 1
+    },
+    {
+      "threshold": 0.08,
+      "precision": 0.383,
+      "recall": 1
+    },
+    {
+      "threshold": 0.09,
+      "precision": 0.3885,
+      "recall": 1
+    },
+    {
+      "threshold": 0.1,
+      "precision": 0.3913,
+      "recall": 1
+    },
+    {
+      "threshold": 0.11,
+      "precision": 0.3971,
+      "recall": 1
+    },
+    {
+      "threshold": 0.12,
+      "precision": 0.403,
+      "recall": 1
+    },
+    {
+      "threshold": 0.13,
+      "precision": 0.4091,
+      "recall": 1
+    },
+    {
+      "threshold": 0.14,
+      "precision": 0.4122,
+      "recall": 1
+    },
+    {
+      "threshold": 0.15,
+      "precision": 0.4186,
+      "recall": 1
+    },
+    {
+      "threshold": 0.16,
+      "precision": 0.4252,
+      "recall": 1
+    },
+    {
+      "threshold": 0.17,
+      "precision": 0.4274,
+      "recall": 0.9815
+    },
+    {
+      "threshold": 0.18,
+      "precision": 0.4262,
+      "recall": 0.963
+    },
+    {
+      "threshold": 0.19,
+      "precision": 0.4333,
+      "recall": 0.963
+    },
+    {
+      "threshold": 0.2,
+      "precision": 0.4359,
+      "recall": 0.9444
+    },
+    {
+      "threshold": 0.21,
+      "precision": 0.4386,
+      "recall": 0.9259
+    },
+    {
+      "threshold": 0.22,
+      "precision": 0.4425,
+      "recall": 0.9259
+    },
+    {
+      "threshold": 0.23,
+      "precision": 0.4455,
+      "recall": 0.9074
+    },
+    {
+      "threshold": 0.24,
+      "precision": 0.4486,
+      "recall": 0.8889
+    },
+    {
+      "threshold": 0.25,
+      "precision": 0.4571,
+      "recall": 0.8889
+    },
+    {
+      "threshold": 0.26,
+      "precision": 0.4608,
+      "recall": 0.8704
+    },
+    {
+      "threshold": 0.27,
+      "precision": 0.4653,
+      "recall": 0.8704
+    },
+    {
+      "threshold": 0.28,
+      "precision": 0.4694,
+      "recall": 0.8519
+    },
+    {
+      "threshold": 0.29,
+      "precision": 0.4737,
+      "recall": 0.8333
+    },
+    {
+      "threshold": 0.3,
+      "precision": 0.4839,
+      "recall": 0.8333
+    },
+    {
+      "threshold": 0.31,
+      "precision": 0.4835,
+      "recall": 0.8148
+    },
+    {
+      "threshold": 0.32,
+      "precision": 0.4886,
+      "recall": 0.7963
+    },
+    {
+      "threshold": 0.33,
+      "precision": 0.5,
+      "recall": 0.7963
+    },
+    {
+      "threshold": 0.34,
+      "precision": 0.506,
+      "recall": 0.7778
+    },
+    {
+      "threshold": 0.35,
+      "precision": 0.5062,
+      "recall": 0.7593
+    },
+    {
+      "threshold": 0.36,
+      "precision": 0.519,
+      "recall": 0.7593
+    },
+    {
+      "threshold": 0.37,
+      "precision": 0.5263,
+      "recall": 0.7407
+    },
+    {
+      "threshold": 0.38,
+      "precision": 0.5405,
+      "recall": 0.7407
+    },
+    {
+      "threshold": 0.39,
+      "precision": 0.5417,
+      "recall": 0.7222
+    },
+    {
+      "threshold": 0.4,
+      "precision": 0.5507,
+      "recall": 0.7037
+    },
+    {
+      "threshold": 0.41,
+      "precision": 0.5672,
+      "recall": 0.7037
+    },
+    {
+      "threshold": 0.42,
+      "precision": 0.5781,
+      "recall": 0.6852
+    },
+    {
+      "threshold": 0.43,
+      "precision": 0.5806,
+      "recall": 0.6667
+    },
+    {
+      "threshold": 0.44,
+      "precision": 0.6,
+      "recall": 0.6667
+    },
+    {
+      "threshold": 0.45,
+      "precision": 0.614,
+      "recall": 0.6481
+    },
+    {
+      "threshold": 0.46,
+      "precision": 0.6296,
+      "recall": 0.6296
+    },
+    {
+      "threshold": 0.47,
+      "precision": 0.6415,
+      "recall": 0.6296
+    },
+    {
+      "threshold": 0.48,
+      "precision": 0.6471,
+      "recall": 0.6111
+    },
+    {
+      "threshold": 0.49,
+      "precision": 0.6471,
+      "recall": 0.6111
+    },
+    {
+      "threshold": 0.5,
+      "precision": 0.64,
+      "recall": 0.5926
+    },
+    {
+      "threshold": 0.51,
+      "precision": 0.6531,
+      "recall": 0.5926
+    },
+    {
+      "threshold": 0.52,
+      "precision": 0.6596,
+      "recall": 0.5741
+    },
+    {
+      "threshold": 0.53,
+      "precision": 0.6522,
+      "recall": 0.5556
+    },
+    {
+      "threshold": 0.54,
+      "precision": 0.6667,
+      "recall": 0.5556
+    },
+    {
+      "threshold": 0.55,
+      "precision": 0.6591,
+      "recall": 0.537
+    },
+    {
+      "threshold": 0.56,
+      "precision": 0.6667,
+      "recall": 0.5185
+    },
+    {
+      "threshold": 0.57,
+      "precision": 0.6667,
+      "recall": 0.5185
+    },
+    {
+      "threshold": 0.58,
+      "precision": 0.675,
+      "recall": 0.5
+    },
+    {
+      "threshold": 0.59,
+      "precision": 0.6842,
+      "recall": 0.4815
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.6842,
+      "recall": 0.4815
+    },
+    {
+      "threshold": 0.61,
+      "precision": 0.6944,
+      "recall": 0.463
+    },
+    {
+      "threshold": 0.62,
+      "precision": 0.6857,
+      "recall": 0.4444
+    },
+    {
+      "threshold": 0.63,
+      "precision": 0.7059,
+      "recall": 0.4444
+    },
+    {
+      "threshold": 0.64,
+      "precision": 0.697,
+      "recall": 0.4259
+    },
+    {
+      "threshold": 0.65,
+      "precision": 0.7097,
+      "recall": 0.4074
+    },
+    {
+      "threshold": 0.66,
+      "precision": 0.7333,
+      "recall": 0.4074
+    },
+    {
+      "threshold": 0.67,
+      "precision": 0.7241,
+      "recall": 0.3889
+    },
+    {
+      "threshold": 0.68,
+      "precision": 0.75,
+      "recall": 0.3889
+    },
+    {
+      "threshold": 0.69,
+      "precision": 0.7407,
+      "recall": 0.3704
+    },
+    {
+      "threshold": 0.7,
+      "precision": 0.76,
+      "recall": 0.3519
+    },
+    {
+      "threshold": 0.71,
+      "precision": 0.76,
+      "recall": 0.3519
+    },
+    {
+      "threshold": 0.72,
+      "precision": 0.7826,
+      "recall": 0.3333
+    },
+    {
+      "threshold": 0.73,
+      "precision": 0.8095,
+      "recall": 0.3148
+    },
+    {
+      "threshold": 0.74,
+      "precision": 0.8095,
+      "recall": 0.3148
+    },
+    {
+      "threshold": 0.75,
+      "precision": 0.8421,
+      "recall": 0.2963
+    },
+    {
+      "threshold": 0.76,
+      "precision": 0.8333,
+      "recall": 0.2778
+    },
+    {
+      "threshold": 0.77,
+      "precision": 0.8824,
+      "recall": 0.2778
+    },
+    {
+      "threshold": 0.78,
+      "precision": 0.875,
+      "recall": 0.2593
+    },
+    {
+      "threshold": 0.79,
+      "precision": 0.9286,
+      "recall": 0.2407
+    },
+    {
+      "threshold": 0.8,
+      "precision": 0.9286,
+      "recall": 0.2407
+    },
+    {
+      "threshold": 0.81,
+      "precision": 1,
+      "recall": 0.2222
+    },
+    {
+      "threshold": 0.82,
+      "precision": 1,
+      "recall": 0.2037
+    },
+    {
+      "threshold": 0.83,
+      "precision": 1,
+      "recall": 0.2037
+    },
+    {
+      "threshold": 0.84,
+      "precision": 1,
+      "recall": 0.1852
+    },
+    {
+      "threshold": 0.85,
+      "precision": 1,
+      "recall": 0.1852
+    },
+    {
+      "threshold": 0.86,
+      "precision": 1,
+      "recall": 0.1667
+    },
+    {
+      "threshold": 0.87,
+      "precision": 1,
+      "recall": 0.1481
+    },
+    {
+      "threshold": 0.88,
+      "precision": 1,
+      "recall": 0.1481
+    },
+    {
+      "threshold": 0.89,
+      "precision": 1,
+      "recall": 0.1296
+    },
+    {
+      "threshold": 0.9,
+      "precision": 1,
+      "recall": 0.1111
+    },
+    {
+      "threshold": 0.91,
+      "precision": 1,
+      "recall": 0.1111
+    },
+    {
+      "threshold": 0.92,
+      "precision": 1,
+      "recall": 0.0926
+    },
+    {
+      "threshold": 0.93,
+      "precision": 1,
+      "recall": 0.0741
+    },
+    {
+      "threshold": 0.94,
+      "precision": 1,
+      "recall": 0.0741
+    },
+    {
+      "threshold": 0.95,
+      "precision": 1,
+      "recall": 0.0556
+    },
+    {
+      "threshold": 0.96,
+      "precision": 1,
+      "recall": 0.037
+    },
+    {
+      "threshold": 0.97,
+      "precision": 1,
+      "recall": 0.037
+    },
+    {
+      "threshold": 0.98,
+      "precision": 1,
+      "recall": 0.0185
+    },
+    {
+      "threshold": 0.99,
+      "precision": 1,
+      "recall": 0.0185
+    },
+    {
+      "threshold": 1,
+      "precision": 1,
+      "recall": 0
+    }
+  ],
+  "auc": {
+    "roc": 0.788,
+    "pr": 0.708
+  },
+  "presets": {
+    "sano": {
+      "Embarazos": 1,
+      "Glucosa": 85,
+      "PresionArterial": 66,
+      "GrosorPiel": 15,
+      "Insulina": 50,
+      "IMC": 22,
+      "FuncionPedigri": 0.2,
+      "Edad": 25
+    },
+    "diabetes": {
+      "Embarazos": 9,
+      "Glucosa": 190,
+      "PresionArterial": 90,
+      "GrosorPiel": 40,
+      "Insulina": 300,
+      "IMC": 42,
+      "FuncionPedigri": 1.5,
+      "Edad": 55
+    },
+    "borderline": {
+      "Embarazos": 4,
+      "Glucosa": 140,
+      "PresionArterial": 72,
+      "GrosorPiel": 25,
+      "Insulina": 120,
+      "IMC": 33,
+      "FuncionPedigri": 0.6,
+      "Edad": 40
+    }
+  },
+  "_nota": "Modelo de EJEMPLO con valores ilustrativos. Reemplazá con los pesos reales del Colab (ver README)."
+};
+</script>
+
+<script>
+"use strict";
+/* =========================================================================
+   1) CARGA DEL MODELO  (fetch model.json; si falla por file://, usa embebido)
+   ========================================================================= */
+async function loadModel(){
+  try{
+    const r = await fetch('model.json', {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const m = await r.json();
+    console.info('model.json cargado por fetch.');
+    return m;
+  }catch(e){
+    console.warn('No se pudo cargar model.json por fetch (probable apertura con file://). '
+      +'Uso la copia embebida. Para probar tu model.json real, serví la carpeta (ver README).', e);
+    return EMBEDDED_MODEL;
+  }
+}
+
+/* =========================================================================
+   2) FORWARD PASS  (genérico: lee dimensiones del propio modelo)
+   ========================================================================= */
+const standardize = (x,mean,scale) => x.map((v,i)=>(v-mean[i])/scale[i]);
+const relu = v => v.map(z=>Math.max(0,z));
+function dense(inp, W, b){            // W:[n_in][n_out], b:[n_out]
+  return b.map((bj,j)=>{ let s=bj; for(let i=0;i<inp.length;i++) s+=inp[i]*W[i][j]; return s; });
+}
+function softmax(z){
+  const M=Math.max(...z); const e=z.map(v=>Math.exp(v-M)); const S=e.reduce((a,b)=>a+b,0);
+  return e.map(v=>v/S);
+}
+function forward(raw, m){
+  let a = standardize(raw, m.scaler_mean, m.scaler_scale);
+  const L = m.coefs.length;
+  for(let l=0; l<L; l++){
+    a = dense(a, m.coefs[l], m.intercepts[l]);
+    if(l < L-1) a = relu(a);          // última capa: sin ReLU
+  }
+  return softmax(a);                  // [p_sano, p_diabetes]
+}
+const fmtPct = p => (p*100).toFixed(1)+'%';
+
+/* =========================================================================
+   ESTADO GLOBAL
+   ========================================================================= */
+let MODEL=null;
+const state = { features:{}, threshold:0.50 };
+
+/* =========================================================================
+   3) ARMADO DE LA UI (se construye tras cargar el modelo)
+   ========================================================================= */
+function buildLayout(){
+  document.getElementById('loading').remove();
+  const app = document.getElementById('app');
+  app.innerHTML = `
+  <section class="panel" id="arch">
+    <div class="phead"><span class="pnum">02</span><h2>Arquitectura de la red</h2></div>
+    <p class="pdesc">Cada nodo es una neurona; cada arista, un peso aprendido. El <b style="color:var(--pos)">azul</b>
+      indica peso positivo y el <b style="color:var(--neg)">rojo</b>, negativo; el grosor refleja su magnitud.
+      Pasá el cursor sobre una neurona para resaltar sus conexiones. El diagrama se dibuja leyendo
+      <code>coefs</code> de <code>model.json</code>.</p>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--pos)"></span>Peso positivo</span>
+      <span><span class="sw" style="background:var(--neg)"></span>Peso negativo</span>
+      <span><span class="sw" style="background:#9aa7b4"></span>Magnitud ∝ grosor / opacidad</span>
+    </div>
+    <svg id="archSvg" class="fit" viewBox="0 0 920 460" role="img" aria-label="Diagrama de la red neuronal"></svg>
+    <div class="arch-hint" id="archHint">Capas: entrada (8) → oculta (12, ReLU) → oculta (8, ReLU) → salida (2, softmax).</div>
+  </section>
+
+  <section class="panel" id="loss">
+    <div class="phead"><span class="pnum">03</span><h2>Entrenamiento — Curva de pérdida</h2></div>
+    <p class="pdesc">Pérdida (log-loss) por época durante el entrenamiento. La curva desciende y se estabiliza,
+      señal de que la red dejó de aprender. La animación se dispara al entrar en pantalla.</p>
+    <svg id="lossSvg" class="fit" viewBox="0 0 920 360"></svg>
+    <div class="note">Datos de ejemplo. Se reemplazan exportando <code>mlp.loss_curve_</code> al campo <code>loss_curve</code> del JSON.</div>
+  </section>
+
+  <section class="panel" id="cm">
+    <div class="phead"><span class="pnum">04</span><h2>Resultados — Matriz de confusión</h2></div>
+    <p class="pdesc">Desempeño sobre el conjunto de <b>test</b> real (154 pacientes), con el umbral estándar 0.50.
+      La diagonal (verde) son los aciertos; fuera de la diagonal (rojo), los errores. Es una foto fija del modelo
+      evaluado, independiente de la predicción en vivo de abajo.</p>
+    <div class="cm-flex">
+      <svg id="cmSvg" viewBox="0 0 360 320" style="width:360px;max-width:100%;height:auto"></svg>
+      <div>
+        <div class="metrics" id="metricsBox"></div>
+        <div class="note" id="cmNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="live">
+    <div class="phead"><span class="pnum">05</span><h2>Paciente en vivo</h2></div>
+    <p class="pdesc">El corazón de la demo. Movés las 8 variables clínicas y la red recalcula la probabilidad de
+      diabetes <b>al instante</b>. El veredicto SANO / EN RIESGO no usa un 0.50 fijo, sino el
+      <b>umbral ajustable</b>: ahí se ve el compromiso entre detectar enfermos y no alarmar a sanos.</p>
+    <div class="live-grid">
+      <div class="sliders" id="sliders"></div>
+      <div>
+        <div class="result-card">
+          <svg id="gaugeSvg" viewBox="0 0 300 208" style="width:300px;max-width:100%;height:auto"></svg>
+          <div class="verdict" id="verdict">—</div>
+        </div>
+        <div class="thresh-box">
+          <div class="th-head"><label for="thR">Umbral de decisión</label><span class="tval" id="thVal">0.50</span></div>
+          <input type="range" id="thR" min="0.10" max="0.90" step="0.01" value="0.50">
+          <div class="th-scale"><span>0.10 · más sensible</span><span>0.90 · más específico</span></div>
+        </div>
+        <div class="tradeoff" id="tradeoff"></div>
+        <div class="patient-line" id="patientLine"></div>
+        <div class="preset-wrap">
+          <button class="btn" id="presetBtn">Cargar caso de ejemplo</button>
+          <span class="preset-cap" id="presetCap">Editá los sliders o cargá un caso prearmado.</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="curves">
+    <div class="phead"><span class="pnum">06</span><h2>Punto de operación — ROC y Precisión-Recall</h2></div>
+    <p class="pdesc">Cada curva resume el modelo sobre el test set a <b>todos</b> los umbrales posibles. El punto marcado
+      se mueve con el <b>mismo slider de umbral</b> del panel anterior: así ves dónde estás parado en el compromiso.
+      Al bajar el umbral subís por la curva ROC (detectás más enfermos, TPR↑) pero te corrés a la derecha (más falsos
+      positivos, FPR↑).</p>
+    <div class="curves-grid">
+      <div class="chart-card">
+        <h3>Curva ROC <span class="badge" id="aucRoc">AUC —</span></h3>
+        <div class="csub">Sensibilidad (TPR) frente a Tasa de falsos positivos (FPR).</div>
+        <svg id="rocSvg" class="fit" viewBox="0 0 420 380"></svg>
+        <div class="op-readout" id="rocReadout"></div>
+      </div>
+      <div class="chart-card">
+        <h3>Curva Precisión-Recall <span class="badge" id="aucPr">AP —</span></h3>
+        <div class="csub">Más honesta con clases desbalanceadas (~65% sanos). Línea base = prevalencia.</div>
+        <svg id="prSvg" class="fit" viewBox="0 0 360 360"></svg>
+        <div class="op-readout" id="prReadout"></div>
+      </div>
+    </div>
+    <div class="note" id="curvesNote"></div>
+  </section>`;
+}
+
+/* =========================================================================
+   4) PANEL 2 — ARQUITECTURA
+   ========================================================================= */
+function renderArchitecture(m){
+  const svg = d3.select('#archSvg'); svg.selectAll('*').remove();
+  const W=920, H=460, padX=120, padY=46;
+  const sizes = [m.coefs[0].length, ...m.coefs.map(c=>c[0].length)];   // [8,12,8,2]
+  const nLayers = sizes.length;
+  const xFor = l => padX + (W-2*padX) * (nLayers===1?0:l/(nLayers-1));
+  const yFor = (l,i) => { const n=sizes[l]; const span=H-2*padY; return padY + (n===1? span/2 : span*i/(n-1)); };
+
+  let maxAbs=0;
+  m.coefs.forEach(layer=>layer.forEach(row=>row.forEach(w=>{ if(Math.abs(w)>maxAbs) maxAbs=Math.abs(w); })));
+  const wWidth = d3.scaleLinear().domain([0,maxAbs]).range([0.2,4.2]);
+  const wOpac  = d3.scaleLinear().domain([0,maxAbs]).range([0.05,0.7]);
+
+  // edges
+  const edges=[];
+  for(let l=0;l<m.coefs.length;l++){
+    const Wl=m.coefs[l];
+    for(let i=0;i<Wl.length;i++) for(let j=0;j<Wl[i].length;j++){
+      edges.push({l, x1:xFor(l), y1:yFor(l,i), x2:xFor(l+1), y2:yFor(l+1,j),
+        w:Wl[i][j], sId:l+'_'+i, tId:(l+1)+'_'+j});
+    }
+  }
+  const gEdges = svg.append('g');
+  gEdges.selectAll('line').data(edges).join('line')
+    .attr('class','edge')
+    .attr('x1',d=>d.x1).attr('y1',d=>d.y1).attr('x2',d=>d.x2).attr('y2',d=>d.y2)
+    .attr('stroke',d=> d.w>=0 ? 'var(--pos)' : 'var(--neg)')
+    .attr('stroke-width',d=>wWidth(Math.abs(d.w)))
+    .attr('stroke-opacity',d=>wOpac(Math.abs(d.w)))
+    .attr('data-s',d=>d.sId).attr('data-t',d=>d.tId);
+
+  // layer labels (derivados de las dimensiones reales del modelo)
+  const labels = sizes.map((n,l)=>
+    l===0 ? `Entrada (${n})` : l===nLayers-1 ? `Salida (${n}) · softmax` : `Oculta ${l} (${n}) · ReLU`);
+  for(let l=0;l<nLayers;l++){
+    svg.append('text').attr('class','layer-label').attr('x',xFor(l)).attr('y',24).text(labels[l]);
+  }
+  document.getElementById('archHint').textContent = 'Capas: ' + sizes.map((n,l)=>
+    l===0 ? `entrada (${n})` : l===nLayers-1 ? `salida (${n}, softmax)` : `oculta (${n}, ReLU)`).join(' → ') + '.';
+
+  // nodes
+  const nodes=[];
+  for(let l=0;l<nLayers;l++) for(let i=0;i<sizes[l];i++) nodes.push({l,i,id:l+'_'+i,x:xFor(l),y:yFor(l,i)});
+  const gNodes = svg.append('g');
+  gNodes.selectAll('circle').data(nodes).join('circle')
+    .attr('class','node').attr('id',d=>'n_'+d.id)
+    .attr('cx',d=>d.x).attr('cy',d=>d.y).attr('r',d=> d.l===0||d.l===nLayers-1?9:8)
+    .on('mouseover',(ev,d)=>highlightNode(d.id,true))
+    .on('mouseout',(ev,d)=>highlightNode(d.id,false));
+
+  // input feature labels (left)
+  m.feature_names.forEach((f,i)=>{
+    svg.append('text').attr('class','io-label').attr('x',xFor(0)-16).attr('y',yFor(0,i)+4)
+      .attr('text-anchor','end').text(f);
+  });
+  // output labels (right)
+  ['Sano','Diabetes'].forEach((t,i)=>{
+    svg.append('text').attr('class','io-label').attr('x',xFor(nLayers-1)+16).attr('y',yFor(nLayers-1,i)+4)
+      .attr('text-anchor','start').attr('fill', i===0?'var(--ok)':'var(--risk)')
+      .style('font-weight',700).text(t);
+  });
+
+  function highlightNode(id,on){
+    const edgesSel = gEdges.selectAll('line');
+    if(on){
+      edgesSel.classed('dim',d=> !(d.sId===id || d.tId===id))
+              .classed('hl', d=> d.sId===id || d.tId===id);
+      const conn=new Set();
+      edges.forEach(d=>{ if(d.sId===id) conn.add(d.tId); if(d.tId===id) conn.add(d.sId); });
+      gNodes.selectAll('circle').classed('active',d=>d.id===id)
+            .classed('connected',d=>conn.has(d.id));
+    }else{
+      edgesSel.classed('dim',false).classed('hl',false);
+      gNodes.selectAll('circle').classed('active',false).classed('connected',false);
+    }
+  }
+}
+
+/* =========================================================================
+   5) PANEL 3 — CURVA DE PÉRDIDA  (con animación al entrar en viewport)
+   ========================================================================= */
+function renderLoss(m){
+  const svg=d3.select('#lossSvg'); svg.selectAll('*').remove();
+  const W=920,H=360,M={t:18,r:24,b:46,l:58};
+  const data=m.loss_curve.map((v,i)=>({e:i,l:v}));
+  const x=d3.scaleLinear().domain([0,data.length-1]).range([M.l,W-M.r]);
+  const y=d3.scaleLinear().domain([0, d3.max(data,d=>d.l)*1.05]).range([H-M.b,M.t]);
+  // gridlines
+  svg.append('g').selectAll('line').data(y.ticks(5)).join('line')
+    .attr('class','gridline').attr('x1',M.l).attr('x2',W-M.r).attr('y1',d=>y(d)).attr('y2',d=>y(d));
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-M.b})`).call(d3.axisBottom(x).ticks(8));
+  svg.append('g').attr('class','axis').attr('transform',`translate(${M.l},0)`).call(d3.axisLeft(y).ticks(5));
+  svg.append('text').attr('class','axis-title').attr('x',(M.l+W-M.r)/2).attr('y',H-8).attr('text-anchor','middle').text('Época');
+  svg.append('text').attr('class','axis-title').attr('transform','rotate(-90)').attr('x',-(H/2)).attr('y',16).attr('text-anchor','middle').text('Pérdida (log-loss)');
+  const line=d3.line().x(d=>x(d.e)).y(d=>y(d.l)).curve(d3.curveMonotoneX);
+  const path=svg.append('path').datum(data).attr('fill','none').attr('stroke','var(--accent)').attr('stroke-width',2.5).attr('d',line);
+  const len=path.node().getTotalLength();
+  path.attr('stroke-dasharray',len).attr('stroke-dashoffset',len);
+  const dot=svg.append('circle').attr('r',4).attr('fill','var(--accent)').attr('opacity',0)
+    .attr('cx',x(data[data.length-1].e)).attr('cy',y(data[data.length-1].l));
+  // dispara al ser visible
+  const io=new IntersectionObserver((ents)=>{ ents.forEach(en=>{ if(en.isIntersecting){
+      path.transition().duration(1600).ease(d3.easeCubicInOut).attr('stroke-dashoffset',0)
+        .on('end',()=>dot.transition().duration(300).attr('opacity',1));
+      io.disconnect();
+  }});},{threshold:0.35});
+  io.observe(document.getElementById('loss'));
+}
+
+/* =========================================================================
+   6) PANEL 4 — MATRIZ DE CONFUSIÓN  (estática)
+   ========================================================================= */
+function renderConfusion(m){
+  const svg=d3.select('#cmSvg'); svg.selectAll('*').remove();
+  const cm=m.metrics.confusion, labels=m.metrics.labels;
+  const captions=[['Verd. negativos','Falsos positivos'],['Falsos negativos','Verd. positivos']];
+  const ox=92, oy=58, cell=110, gap=4;
+  const maxV=d3.max(cm.flat());
+  for(let i=0;i<2;i++) for(let j=0;j<2;j++){
+    const correct=(i===j); const v=cm[i][j];
+    const base=correct?[27,158,119]:[214,39,40];
+    const op=0.16+0.74*(v/maxV);
+    const g=svg.append('g').attr('transform',`translate(${ox+j*(cell+gap)},${oy+i*(cell+gap)})`);
+    g.append('rect').attr('width',cell).attr('height',cell).attr('rx',8)
+      .attr('fill',`rgba(${base[0]},${base[1]},${base[2]},${op})`).attr('stroke',`rgb(${base[0]},${base[1]},${base[2]})`).attr('stroke-opacity',.5);
+    g.append('text').attr('x',cell/2).attr('y',cell/2+2).attr('text-anchor','middle')
+      .style('font-size','30px').style('font-weight',800).attr('fill',op>0.5?'#fff':'var(--ink)').text(v);
+    g.append('text').attr('x',cell/2).attr('y',cell-14).attr('text-anchor','middle')
+      .style('font-size','10.5px').attr('fill',op>0.5?'#fff':'var(--muted)').text(captions[i][j]);
+  }
+  // axes labels
+  svg.append('text').attr('x',ox+cell+gap/2).attr('y',26).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).attr('fill','var(--muted)').text('Predicho');
+  ['Sano','Diabetes'].forEach((t,j)=>svg.append('text').attr('x',ox+j*(cell+gap)+cell/2).attr('y',46).attr('text-anchor','middle').style('font-size','11.5px').attr('fill','var(--ink)').text(t));
+  svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+cell+gap/2)).attr('y',18).attr('text-anchor','middle').style('font-size','12px').style('font-weight',700).attr('fill','var(--muted)').text('Real');
+  ['Sano','Diabetes'].forEach((t,i)=>svg.append('text').attr('transform','rotate(-90)').attr('x',-(oy+i*(cell+gap)+cell/2)).attr('y',40).attr('text-anchor','middle').style('font-size','11.5px').attr('fill','var(--ink)').text(t));
+
+  // metrics
+  const mb=d3.select('#metricsBox'); mb.html('');
+  const add=(v,k,cls='')=>mb.append('div').attr('class','metric '+cls).html(`<div class="v">${v}</div><div class="k">${k}</div>`);
+  add(m.metrics.accuracy.toFixed(2),'Accuracy','acc');
+  add(m.metrics.f1.Sano.toFixed(2),'F1 · Sano');
+  add(m.metrics.f1.Diabetes.toFixed(2),'F1 · Diabetes');
+  document.getElementById('cmNote').innerHTML =
+    `Soporte: ${m.metrics.support.Sano} sanos · ${m.metrics.support.Diabetes} diabéticos. `+
+    `El F1 más bajo en la clase «Diabetes» refleja que cuesta más detectar a los enfermos: justo el problema que explora el panel siguiente.`;
+}
+
+/* =========================================================================
+   7) PANEL 5 — PACIENTE EN VIVO
+   ========================================================================= */
+function buildSliders(m){
+  const cont=d3.select('#sliders'); cont.html('');
+  m.feature_names.forEach(f=>{
+    const r=m.feature_ranges[f];
+    state.features[f]=r.default;
+    const row=cont.append('div').attr('class','slider-row');
+    const head=row.append('div').attr('class','slider-head');
+    head.append('label').attr('for','s_'+f).text(f);
+    head.append('span').attr('class','sval').attr('id','sv_'+f).text(fmtVal(r.default,r.step));
+    row.append('input').attr('type','range').attr('id','s_'+f)
+      .attr('min',r.min).attr('max',r.max).attr('step',r.step).attr('value',r.default)
+      .on('input',function(){
+        const val=+this.value; state.features[f]=val;
+        document.getElementById('sv_'+f).textContent=fmtVal(val,r.step);
+        updateLive();
+      });
+    const sc=row.append('div').attr('class','slider-scale');
+    sc.append('span').text(r.min); sc.append('span').text(r.max);
+  });
+}
+const fmtVal=(v,step)=> (step<1? (+v).toFixed(step<0.1?2:1) : String(Math.round(v)));
+
+function buildGauge(){
+  const svg=d3.select('#gaugeSvg'); svg.selectAll('*').remove();
+  const cx=150,cy=156,R=128;
+  const g=svg.append('g').attr('transform',`translate(${cx},${cy})`);
+  const arc=d3.arc().innerRadius(R*0.60).outerRadius(R*0.92).cornerRadius(3);
+  g.append('path').attr('d',arc({startAngle:-Math.PI/2,endAngle:Math.PI/2})).attr('fill','#e7ecf1');
+  g.append('path').attr('class','gauge-val').attr('fill','var(--ok)')
+    .attr('d',arc({startAngle:-Math.PI/2,endAngle:-Math.PI/2}));
+  g.append('line').attr('class','gauge-th').attr('stroke','#0f2a43').attr('stroke-width',3).attr('stroke-linecap','round');
+  g.append('text').attr('class','gauge-pct').attr('text-anchor','middle').attr('y',-6).style('font-size','40px').style('font-weight',800).attr('fill','var(--ink)').text('—');
+  g.append('text').attr('text-anchor','middle').attr('y',18).style('font-size','12px').style('font-weight',600).attr('fill','var(--muted)').text('probabilidad de diabetes');
+  g.append('text').attr('class','gauge-thlbl').attr('text-anchor','middle').attr('y',38).style('font-size','11px').attr('fill','var(--faint)').text('');
+  // escala min/max
+  g.append('text').attr('x',-R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').attr('fill','var(--faint)').text('0%');
+  g.append('text').attr('x',R*0.86).attr('y',16).attr('text-anchor','middle').style('font-size','10px').attr('fill','var(--faint)').text('100%');
+  svg.node()._arc=arc; svg.node()._R=R;
+}
+function updateGauge(p,th){
+  const svg=d3.select('#gaugeSvg'); const arc=svg.node()._arc, R=svg.node()._R;
+  const ang=t=>-Math.PI/2 + t*Math.PI;
+  const risk=p>=th;
+  const sel=svg.select('.gauge-val'); const node=sel.node();
+  const start=(node._cur==null)?0:node._cur; node._cur=p;       // valor previo registrado de forma síncrona
+  sel.attr('fill', risk?'var(--risk)':'var(--ok)');             // color síncrono (a prueba de interrupciones)
+  sel.interrupt().transition().duration(220).ease(d3.easeCubicOut)
+    .attrTween('d',()=>{const i=d3.interpolate(start,p);
+      return t=>arc({startAngle:-Math.PI/2,endAngle:ang(i(t))});})
+    .on('end',()=>sel.attr('d',arc({startAngle:-Math.PI/2,endAngle:ang(p)})));  // garantiza estado final
+  const thA=ang(th), r1=R*0.54, r2=R*0.99;
+  svg.select('.gauge-th')
+    .attr('x1',r1*Math.sin(thA)).attr('y1',-r1*Math.cos(thA))
+    .attr('x2',r2*Math.sin(thA)).attr('y2',-r2*Math.cos(thA));
+  svg.select('.gauge-pct').text(fmtPct(p)).attr('fill',risk?'var(--risk)':'var(--ink)');
+  svg.select('.gauge-thlbl').text('umbral '+th.toFixed(2));
+}
+
+function tradeoffText(th,p){
+  const risk=p>=th;
+  let s='';
+  if(th<0.49){
+    s=`<b>Umbral bajo (${th.toFixed(2)}) → red más sensible.</b> Bajás la vara para declarar «en riesgo»: `+
+      `detectás <b>más enfermos reales</b> (menos falsos negativos), pero también marcás a más sanos (más falsos positivos).`;
+  }else if(th>0.51){
+    s=`<b>Umbral alto (${th.toFixed(2)}) → red más específica.</b> Exigís más certeza para alarmar: `+
+      `reducís los falsos positivos, pero <b>dejás pasar a más enfermos</b> (más falsos negativos). `+
+      `Y un falso negativo es mandar a casa a un paciente que sí está enfermo.`;
+  }else{
+    s=`<b>Umbral neutro (0.50).</b> Punto de equilibrio clásico. Movélo para inclinar la balanza entre `+
+      `no perder enfermos (falsos negativos) y no alarmar sanos (falsos positivos).`;
+  }
+  return s;
+}
+function updateLive(){
+  if(!MODEL) return;
+  const raw=MODEL.feature_names.map(f=>state.features[f]);
+  const p=forward(raw,MODEL)[1];
+  const th=state.threshold;
+  updateGauge(p,th);
+  const risk=p>=th;
+  const v=document.getElementById('verdict');
+  v.textContent= risk?'EN RIESGO':'SANO';
+  v.className='verdict '+(risk?'risk':'ok');
+  document.getElementById('tradeoff').innerHTML=tradeoffText(th,p);
+  const margin=Math.abs(p-th);
+  const near = margin<0.06 ? ' <b>(caso límite: un pequeño cambio cruza la decisión)</b>' : '';
+  document.getElementById('patientLine').innerHTML =
+    `Con estos valores: <b>p(diabetes) = ${fmtPct(p)}</b> · umbral <b>${th.toFixed(2)}</b> → `+
+    `<b style="color:${risk?'var(--risk)':'var(--ok)'}">${risk?'EN RIESGO':'SANO'}</b>.${near}`;
+  updateOperatingPoint(th);
+}
+
+let presetIdx=-1;
+const PRESET_INFO={
+  sano:{name:'Paciente claramente sano'},
+  borderline:{name:'Paciente borderline (caso límite)'},
+  diabetes:{name:'Paciente claramente diabético'}
+};
+function loadPreset(key){
+  const p=MODEL.presets[key];
+  MODEL.feature_names.forEach(f=>{
+    const val=p[f]; state.features[f]=val;
+    const inp=document.getElementById('s_'+f); if(inp) inp.value=val;
+    const r=MODEL.feature_ranges[f];
+    document.getElementById('sv_'+f).textContent=fmtVal(val,r.step);
+  });
+  document.getElementById('presetCap').innerHTML='Caso cargado: <b>'+PRESET_INFO[key].name+'</b>';
+  updateLive();
+}
+
+/* =========================================================================
+   8) PANEL 6 — ROC + PR  (punto de operación sincronizado al umbral)
+   ========================================================================= */
+function axesXY(svg,W,H,M,xl,yl){
+  svg.append('g').attr('class','axis').attr('transform',`translate(0,${H-M.b})`).call(d3.axisBottom(d3.scaleLinear().domain([0,1]).range([M.l,W-M.r])).ticks(5));
+  svg.append('g').attr('class','axis').attr('transform',`translate(${M.l},0)`).call(d3.axisLeft(d3.scaleLinear().domain([0,1]).range([H-M.b,M.t])).ticks(5));
+  svg.append('text').attr('class','axis-title').attr('x',(M.l+W-M.r)/2).attr('y',H-6).attr('text-anchor','middle').text(xl);
+  svg.append('text').attr('class','axis-title').attr('transform','rotate(-90)').attr('x',-(H/2)).attr('y',14).attr('text-anchor','middle').text(yl);
+}
+function renderCurves(m){
+  // ROC
+  const rs=d3.select('#rocSvg'); rs.selectAll('*').remove();
+  let W=420,H=380,M={t:16,r:18,b:42,l:48};
+  const rx=d3.scaleLinear().domain([0,1]).range([M.l,W-M.r]);
+  const ry=d3.scaleLinear().domain([0,1]).range([H-M.b,M.t]);
+  rs.append('line').attr('x1',rx(0)).attr('y1',ry(0)).attr('x2',rx(1)).attr('y2',ry(1)).attr('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
+  axesXY(rs,W,H,M,'FPR (1 − especificidad)','TPR (sensibilidad)');
+  const rocPts=[...m.roc_points].sort((a,b)=>a.fpr-b.fpr || b.threshold-a.threshold);
+  rs.append('path').datum(rocPts).attr('fill','none').attr('stroke','var(--accent)').attr('stroke-width',2.5)
+    .attr('d',d3.line().x(d=>rx(d.fpr)).y(d=>ry(d.tpr)).curve(d3.curveMonotoneX));
+  rs.append('circle').attr('class','opPulse').attr('r',12);
+  rs.append('circle').attr('class','opPoint rocOp').attr('r',6);
+  rs.node()._sc={rx,ry};
+  document.getElementById('aucRoc').textContent='AUC '+m.auc.roc.toFixed(2);
+
+  // PR
+  const ps=d3.select('#prSvg'); ps.selectAll('*').remove();
+  W=360;H=360;M={t:16,r:18,b:42,l:48};
+  const px=d3.scaleLinear().domain([0,1]).range([M.l,W-M.r]);
+  const py=d3.scaleLinear().domain([0,1]).range([H-M.b,M.t]);
+  const prev=m.metrics.support.Diabetes/(m.metrics.support.Sano+m.metrics.support.Diabetes);
+  ps.append('line').attr('x1',px(0)).attr('x2',px(1)).attr('y1',py(prev)).attr('y2',py(prev)).attr('stroke','#c4ccd6').attr('stroke-dasharray','5 5');
+  ps.append('text').attr('x',px(1)).attr('y',py(prev)-5).attr('text-anchor','end').style('font-size','10px').attr('fill','var(--faint)').text('base '+prev.toFixed(2));
+  axesXY(ps,W,H,M,'Recall (sensibilidad)','Precisión');
+  const prPts=[...m.pr_points].filter(d=>d.recall>0).sort((a,b)=>a.recall-b.recall);
+  ps.append('path').datum(prPts).attr('fill','none').attr('stroke','var(--ok)').attr('stroke-width',2.5)
+    .attr('d',d3.line().x(d=>px(d.recall)).y(d=>py(d.precision)).curve(d3.curveMonotoneX));
+  ps.append('circle').attr('class','opPulse').attr('r',12).attr('stroke','var(--ok)');
+  ps.append('circle').attr('class','opPoint prOp').attr('r',6).attr('fill','var(--ok)');
+  ps.node()._sc={px,py};
+  document.getElementById('aucPr').textContent='AP '+m.auc.pr.toFixed(2);
+
+  document.getElementById('curvesNote').innerHTML =
+    'Curvas de <b>ejemplo</b> construidas para que el punto a umbral 0.50 coincida exactamente con la matriz de '+
+    'confusión real (FPR 0.18 · TPR 0.59). Reemplazables con <code>roc_curve</code> / <code>precision_recall_curve</code> '+
+    'sobre <code>predict_proba(X_test)</code> (ver README).';
+}
+function nearestByThreshold(points,th){
+  let best=points[0],bd=Infinity;
+  for(const p of points){const d=Math.abs(p.threshold-th); if(d<bd){bd=d;best=p;}}
+  return best;
+}
+function updateOperatingPoint(th){
+  if(!MODEL) return;
+  const roc=nearestByThreshold(MODEL.roc_points,th);
+  const pr =nearestByThreshold(MODEL.pr_points,th);
+  const r=d3.select('#rocSvg'); const {rx,ry}=r.node()._sc;
+  r.select('.rocOp').transition().duration(180).attr('cx',rx(roc.fpr)).attr('cy',ry(roc.tpr));
+  r.select('.opPulse').transition().duration(180).attr('cx',rx(roc.fpr)).attr('cy',ry(roc.tpr));
+  const p=d3.select('#prSvg'); const {px,py}=p.node()._sc;
+  p.select('.prOp').transition().duration(180).attr('cx',px(pr.recall)).attr('cy',py(pr.precision));
+  p.select('.opPulse').transition().duration(180).attr('cx',px(pr.recall)).attr('cy',py(pr.precision));
+  document.getElementById('rocReadout').innerHTML=`Umbral ${th.toFixed(2)} → TPR <b>${roc.tpr.toFixed(2)}</b> · FPR <b>${roc.fpr.toFixed(2)}</b>`;
+  document.getElementById('prReadout').innerHTML=`Umbral ${th.toFixed(2)} → Precisión <b>${pr.precision.toFixed(2)}</b> · Recall <b>${pr.recall.toFixed(2)}</b>`;
+}
+
+/* =========================================================================
+   INIT
+   ========================================================================= */
+(async function init(){
+  MODEL = await loadModel();
+  buildLayout();
+  renderArchitecture(MODEL);
+  renderLoss(MODEL);
+  renderConfusion(MODEL);
+  buildSliders(MODEL);
+  buildGauge();
+  renderCurves(MODEL);
+
+  // threshold slider
+  const thR=document.getElementById('thR');
+  thR.addEventListener('input',function(){
+    state.threshold=+this.value;
+    document.getElementById('thVal').textContent=state.threshold.toFixed(2);
+    updateLive();
+  });
+  // preset cycling
+  const order=['sano','borderline','diabetes'];
+  document.getElementById('presetBtn').addEventListener('click',()=>{
+    presetIdx=(presetIdx+1)%order.length;
+    loadPreset(order[presetIdx]);
+  });
+
+  updateLive();   // primer render con defaults
+})();
+</script>
+</body>
+</html>
